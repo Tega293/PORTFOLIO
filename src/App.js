@@ -26,17 +26,6 @@ const processSteps = [
   },
 ];
 
-const navItems = [
-  ['work', 'Work'],
-  ['ai-lab', 'AI Lab'],
-  ['approach', 'Approach'],
-  ['about', 'About'],
-  ['experience', 'Résumé'],
-  ['certifications', 'Certificates'],
-  ['socials', 'Socials'],
-  ['contact', 'Contact'],
-];
-
 const primaryNavItems = [
   ['/', 'Home', 'home'],
   ['/work', 'Work', 'work'],
@@ -121,102 +110,6 @@ function getSavedTheme() {
   } catch {
     return 'dark';
   }
-}
-
-const originalTextValues = new WeakMap();
-const originalAttributes = new WeakMap();
-const translationCache = new Map();
-
-function splitForTranslation(value, maxLength = 2500) {
-  const chunks = [];
-  let remaining = value;
-  while (remaining.length > maxLength) {
-    let boundary = remaining.lastIndexOf(' ', maxLength);
-    if (boundary < maxLength * .55) boundary = maxLength;
-    chunks.push(remaining.slice(0, boundary).trim());
-    remaining = remaining.slice(boundary).trim();
-  }
-  if (remaining) chunks.push(remaining);
-  return chunks;
-}
-
-function collectTranslatableEntries(root) {
-  const entries = [];
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      const parent = node.parentElement;
-      if (!parent || !node.nodeValue.trim() || parent.closest('script,style,noscript,code,kbd,[aria-hidden="true"],[data-translation-ignore]')) return NodeFilter.FILTER_REJECT;
-      return /[\p{L}]/u.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-    },
-  });
-  let node;
-  while ((node = walker.nextNode())) {
-    const value = originalTextValues.get(node) ?? node.nodeValue;
-    originalTextValues.set(node, value);
-    const start = value.match(/^\s*/)?.[0] || '';
-    const end = value.match(/\s*$/)?.[0] || '';
-    const text = value.slice(start.length, value.length - end.length || value.length);
-    if (text) {
-      const originalNode = node;
-      const chunks = splitForTranslation(text);
-      const translations = new Array(chunks.length);
-      chunks.forEach((chunk, index) => entries.push({ text: chunk, apply: (translated) => {
-        translations[index] = translated;
-        if (originalNode.isConnected && translations.every((part) => part !== undefined)) originalNode.nodeValue = `${start}${translations.join(' ')}${end}`;
-      } }));
-    }
-  }
-  const attributes = ['aria-label', 'title', 'placeholder', 'alt'];
-  root.querySelectorAll(attributes.map((attribute) => `[${attribute}]`).join(',')).forEach((element) => {
-    if (element.closest('[data-translation-ignore]')) return;
-    const original = originalAttributes.get(element) || {};
-    attributes.forEach((attribute) => {
-      const value = original[attribute] ?? element.getAttribute(attribute);
-      if (value && /[\p{L}]/u.test(value)) {
-        original[attribute] = value;
-        entries.push({ text: value, apply: (translated) => { if (element.isConnected) element.setAttribute(attribute, translated); } });
-      }
-    });
-    originalAttributes.set(element, original);
-  });
-  return entries;
-}
-
-function restorePortfolioEnglish(root) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let node;
-  while ((node = walker.nextNode())) {
-    const original = originalTextValues.get(node);
-    if (original !== undefined) node.nodeValue = original;
-  }
-  root.querySelectorAll('[aria-label],[title],[placeholder],[alt]').forEach((element) => {
-    const original = originalAttributes.get(element);
-    if (original) Object.entries(original).forEach(([attribute, value]) => element.setAttribute(attribute, value));
-  });
-}
-
-async function applyPortfolioLanguage(root, target, isCurrent) {
-  restorePortfolioEnglish(root);
-  if (target === 'en') return;
-  const entries = collectTranslatableEntries(root);
-  const unresolved = entries.filter((entry) => !translationCache.has(`${target}\u0000${entry.text}`));
-  const batches = [];
-  let batch = [];
-  let characters = 0;
-  unresolved.forEach((entry) => {
-    if (batch.length >= 100 || characters + entry.text.length > 20_000) { batches.push(batch); batch = []; characters = 0; }
-    batch.push(entry); characters += entry.text.length;
-  });
-  if (batch.length) batches.push(batch);
-  for (const currentBatch of batches) {
-    if (!isCurrent()) return;
-    const response = await fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target, texts: currentBatch.map((entry) => entry.text) }) });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || 'Translation is unavailable.');
-    result.translations.forEach((text, index) => translationCache.set(`${target}\u0000${currentBatch[index].text}`, text));
-  }
-  if (!isCurrent()) return;
-  entries.forEach((entry) => entry.apply(translationCache.get(`${target}\u0000${entry.text}`) || entry.text));
 }
 
 function AlgorithmMark() {
@@ -768,11 +661,9 @@ function PortfolioApp({ page }) {
   const searchRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pageReady, setPageReady] = useState(false);
-  const [activeSection, setActiveSection] = useState('work');
   const [theme, setTheme] = useState(getSavedTheme);
   const [themeTransition, setThemeTransition] = useState(false);
   const [statCounts, setStatCounts] = useState({ projects: 0, tools: 0, goal: 0 });
-  const [clockNow, setClockNow] = useState(() => new Date());
   const [projects, setProjects] = useState(defaultProjects);
   const [capabilities, setCapabilities] = useState(defaultSkills);
   const [searchQuery, setSearchQuery] = useState('');
@@ -780,15 +671,12 @@ function PortfolioApp({ page }) {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [savedIds, setSavedIds] = useState(() => { try { const value = JSON.parse(window.localStorage.getItem('tegabyte-saved-projects') || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } });
   const [recentIds, setRecentIds] = useState(() => { try { const value = JSON.parse(window.localStorage.getItem('tegabyte-recent-projects') || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } });
-  const [recentSectionIds, setRecentSectionIds] = useState(() => { try { const value = JSON.parse(window.localStorage.getItem('tegabyte-recent-sections') || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } });
   const [readingProgress, setReadingProgress] = useState(0);
-  const [fontScale, setFontScale] = useState(() => { try { return Number(window.localStorage.getItem('tegabyte-font-scale')) || 1; } catch { return 1; } });
   const [toast, setToast] = useState('');
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [showCompare, setShowCompare] = useState(false);
   const [compareIds, setCompareIds] = useState(() => [defaultProjects[0]?.id || '', defaultProjects[1]?.id || '']);
-  const [estimatedMinutes, setEstimatedMinutes] = useState(1);
   const [faqQuery, setFaqQuery] = useState('');
 
   useEffect(() => {
@@ -817,14 +705,6 @@ function PortfolioApp({ page }) {
     });
   }
 
-  async function sharePage() {
-    const shareData = { title: document.title, text: 'Explore my portfolio and interactive AI lab.', url: window.location.href };
-    try {
-      if (navigator.share) await navigator.share(shareData);
-      else { await navigator.clipboard.writeText(shareData.url); notify('Portfolio link copied.'); }
-    } catch (error) { if (error.name !== 'AbortError') notify('Could not share this page from this browser.'); }
-  }
-
   async function copyText(value, label) {
     try { await navigator.clipboard.writeText(value); notify(`${label} copied to clipboard.`); }
     catch { notify('Clipboard access is unavailable in this browser.'); }
@@ -839,11 +719,6 @@ function PortfolioApp({ page }) {
   }).sort((first, second) => sortBy === 'name' ? first.name.localeCompare(second.name) : sortBy === 'category' ? first.category.localeCompare(second.category) || first.name.localeCompare(second.name) : projects.indexOf(first) - projects.indexOf(second));
   const recentProjects = recentIds.map((id) => projects.find((project) => project.id === id)).filter(Boolean);
   const comparedProjects = compareIds.map((id) => projects.find((project) => project.id === id)).filter(Boolean);
-
-  useEffect(() => {
-    try { window.localStorage.setItem('tegabyte-font-scale', String(fontScale)); } catch { /* Font size remains active for this session. */ }
-    document.documentElement.style.setProperty('--reading-scale', String(fontScale));
-  }, [fontScale]);
 
   useEffect(() => {
     let frame = 0;
@@ -868,11 +743,6 @@ function PortfolioApp({ page }) {
       .catch(() => {});
     return () => { isCurrent = false; };
   }, []);
-
-  useEffect(() => {
-    const words = document.querySelector('main#top')?.innerText.match(/\b[\w’'-]+\b/g)?.length || 0;
-    setEstimatedMinutes(Math.max(1, Math.ceil(words / 220)));
-  }, [projects]);
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -900,11 +770,6 @@ function PortfolioApp({ page }) {
       // The theme still works for this session when storage is unavailable.
     }
   }, [theme]);
-
-  useEffect(() => {
-    const clock = window.setInterval(() => setClockNow(new Date()), 1000);
-    return () => window.clearInterval(clock);
-  }, []);
 
   useEffect(() => {
     let isCurrent = true;
@@ -965,30 +830,6 @@ function PortfolioApp({ page }) {
       statsObserver?.disconnect();
       if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);
     };
-  }, []);
-
-  useEffect(() => {
-    const sections = navItems
-      .map(([id]) => document.getElementById(id))
-      .filter(Boolean);
-    if (!('IntersectionObserver' in window) || sections.length === 0) return undefined;
-
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((first, second) => second.intersectionRatio - first.intersectionRatio)[0];
-      if (visible) {
-        setActiveSection(visible.target.id);
-        setRecentSectionIds((current) => {
-          const next = [visible.target.id, ...current.filter((id) => id !== visible.target.id)].slice(0, 5);
-          try { window.localStorage.setItem('tegabyte-recent-sections', JSON.stringify(next)); } catch { /* Recent sections remain available for this session. */ }
-          return next;
-        });
-      }
-    }, { rootMargin: '-25% 0px -60% 0px', threshold: [0, 0.2, 0.5] });
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
   }, []);
 
   function handlePointerMove(event) {
