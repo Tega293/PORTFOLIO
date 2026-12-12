@@ -38,17 +38,12 @@ const navItems = [
 ];
 
 const primaryNavItems = [
-  ['work', 'Selected Work'],
-  ['approach', 'Philosophy'],
-  ['ai-lab', 'Engineering Lab'],
-  ['contact', 'Inquire'],
-];
-
-const moreNavItems = [
-  ['about', 'About'],
-  ['experience', 'Résumé'],
-  ['certifications', 'Certificates'],
-  ['socials', 'Socials'],
+  ['/', 'Home', 'home'],
+  ['/work', 'Work', 'work'],
+  ['/lab', 'AI Lab', 'lab'],
+  ['/about', 'About', 'about'],
+  ['/experience', 'Experience', 'experience'],
+  ['/contact', 'Contact', 'contact'],
 ];
 
 const portfolioStats = [
@@ -70,11 +65,11 @@ const portfolioFaqs = [
 ];
 
 const socialLinks = [
-  { name: 'LinkedIn', detail: 'Professional network', href: 'https://www.linkedin.com/', icon: 'linkedin' },
-  { name: 'GitHub', detail: 'Code & projects', href: 'https://github.com/Tega293', icon: 'github' },
-  { name: 'WhatsApp', detail: 'Message me directly', href: 'https://wa.me/2347047175423', icon: 'whatsapp' },
-  { name: 'Twitter', detail: 'Ideas & updates', href: 'https://twitter.com/', icon: 'twitter' },
-  { name: 'Instagram', detail: 'Visual notes', href: 'https://www.instagram.com/', icon: 'instagram' },
+  { name: 'LinkedIn', detail: 'Profile link coming soon', href: '/404', icon: 'linkedin' },
+  { name: 'GitHub', detail: 'Code & projects', href: 'https://github.com/Tega293', icon: 'github', external: true },
+  { name: 'WhatsApp', detail: 'Message me directly', href: 'https://wa.me/2347047175423', icon: 'whatsapp', external: true },
+  { name: 'Twitter', detail: 'Profile link coming soon', href: '/404', icon: 'twitter' },
+  { name: 'Instagram', detail: 'Profile link coming soon', href: '/404', icon: 'instagram' },
 ];
 
 const aiLabTools = [
@@ -246,8 +241,45 @@ function AlgorithmMark() {
   );
 }
 
+function CustomDropdown({ label, value, options, onChange, className = '', id }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const rootRef = useRef(null);
+  const triggerRef = useRef(null);
+  const selected = options.find((option) => option.value === value) || options[0];
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    function closeOutside(event) {
+      if (!rootRef.current?.contains(event.target)) setIsOpen(false);
+    }
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isOpen]);
+
+  return (
+    <div className={`custom-dropdown${className ? ` ${className}` : ''}`} ref={rootRef}>
+      <button id={id} ref={triggerRef} className="custom-dropdown-trigger" type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={isOpen} onClick={() => setIsOpen((open) => !open)}>
+        <span>{selected?.label || 'Choose an option'}</span><span className="custom-dropdown-chevron" aria-hidden="true">⌄</span>
+      </button>
+      {isOpen && <div className="custom-dropdown-options" role="listbox" aria-label={label}>
+        {options.map((option) => <button key={option.value} type="button" role="option" aria-selected={option.value === value} className="custom-dropdown-option" onClick={() => { onChange(option.value); setIsOpen(false); }}>{option.label}</button>)}
+      </div>}
+    </div>
+  );
+}
+
 function ProjectArtwork({ project }) {
-  const [previewLoaded, setPreviewLoaded] = useState(false);
+  const [previewLoaded, setPreviewLoaded] = useState(() => project.id === 'editorial-brand-study');
   if (project.liveUrl) {
     return (
       <div className="project-artwork live-project-artwork">
@@ -720,12 +752,22 @@ function ArchitectureLab() {
   );
 }
 
-function PortfolioApp() {
+function PageSkeleton({ page }) {
+  return (
+    <section className={`page-skeleton skeleton-${page}`} aria-label="Loading page">
+      <div className="skeleton-heading"><i /><strong /><span /></div>
+      <div className="skeleton-panels"><i /><i /><i /></div>
+    </section>
+  );
+}
+
+function PortfolioApp({ page }) {
   const portfolioRef = useRef(null);
   const themeTimer = useRef(null);
   const toastTimer = useRef(null);
   const searchRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pageReady, setPageReady] = useState(false);
   const [activeSection, setActiveSection] = useState('work');
   const [theme, setTheme] = useState(getSavedTheme);
   const [themeTransition, setThemeTransition] = useState(false);
@@ -748,10 +790,11 @@ function PortfolioApp() {
   const [compareIds, setCompareIds] = useState(() => [defaultProjects[0]?.id || '', defaultProjects[1]?.id || '']);
   const [estimatedMinutes, setEstimatedMinutes] = useState(1);
   const [faqQuery, setFaqQuery] = useState('');
-  const [language, setLanguage] = useState(() => { try { return window.localStorage.getItem('portfolio-language') || 'en'; } catch { return 'en'; } });
-  const [languages, setLanguages] = useState([{ code: 'en', name: 'English' }]);
-  const [translationConfigured, setTranslationConfigured] = useState(false);
-  const [translationStatus, setTranslationStatus] = useState('');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPageReady(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, [page]);
 
   function notify(message) {
     setToast(message);
@@ -825,49 +868,6 @@ function PortfolioApp() {
       .catch(() => {});
     return () => { isCurrent = false; };
   }, []);
-
-  useEffect(() => {
-    let isCurrent = true;
-    fetch('/api/languages')
-      .then(async (response) => ({ response, data: await response.json().catch(() => ({})) }))
-      .then(({ response, data }) => {
-        if (!isCurrent) return;
-        if (response.ok && data.configured && Array.isArray(data.languages)) {
-          setLanguages(data.languages); setTranslationConfigured(true);
-        } else {
-          setLanguages([{ code: 'en', name: 'English' }]); setTranslationConfigured(false);
-          setLanguage('en'); setTranslationStatus('Add the Google translation key in Vercel to enable other languages.');
-        }
-      })
-      .catch(() => { if (isCurrent) { setLanguage('en'); setTranslationStatus('Language options are temporarily unavailable.'); } });
-    return () => { isCurrent = false; };
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.lang = language;
-    const rtlLanguages = new Set(['ar', 'fa', 'he', 'iw', 'ps', 'sd', 'ug', 'ur', 'yi']);
-    document.documentElement.dir = rtlLanguages.has(language.split('-')[0]) ? 'rtl' : 'ltr';
-    try { window.localStorage.setItem('portfolio-language', language); } catch { /* Language remains selected for this session. */ }
-  }, [language]);
-
-  useEffect(() => {
-    const root = portfolioRef.current?.querySelector('.portfolio-shell');
-    if (!root) return undefined;
-    let isCurrent = true;
-    if (language === 'en') {
-      restorePortfolioEnglish(root);
-      return () => { isCurrent = false; };
-    }
-    if (!translationConfigured) return () => { isCurrent = false; };
-    setTranslationStatus(`Translating to ${languages.find((item) => item.code === language)?.name || language}…`);
-    applyPortfolioLanguage(root, language, () => isCurrent)
-      .then(() => { if (isCurrent) setTranslationStatus('Machine translated. Some phrasing may vary.'); })
-      .catch((error) => {
-        if (!isCurrent) return;
-        restorePortfolioEnglish(root); setLanguage('en'); setTranslationStatus(error.message || 'Translation could not be completed.');
-      });
-    return () => { isCurrent = false; };
-  }, [language, languages, translationConfigured, projects, capabilities, theme, searchQuery, categoryFilter, sortBy, faqQuery, showCompare, showShortcuts, savedIds, recentIds, recentSectionIds]);
 
   useEffect(() => {
     const words = document.querySelector('main#top')?.innerText.match(/\b[\w’'-]+\b/g)?.length || 0;
@@ -1026,16 +1026,11 @@ function PortfolioApp() {
       <div className="portfolio-shell">
         <header className="site-header">
           <div className="nav-identity">
-            <a className="brand" href="#top" aria-label="Tegabyte, portfolio home" onClick={closeMenu}>
+            <a className="brand" href="/" aria-label="Tegabyte, portfolio home" onClick={closeMenu}>
               <span className="brand-mark">TB</span>
               <span className="brand-name">TEGABYTE <i>/ PORTFOLIO</i></span>
             </a>
-            <div className="nav-clock" aria-label="Local time in Lagos">
-              <span className="nav-globe" aria-hidden="true">◎</span><strong>LOS / WAT</strong><span aria-hidden="true">·</span>
-              <time>{new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(clockNow)}</time>
-            </div>
           </div>
-          <div className="nav-availability"><span>Available for work</span><i aria-hidden="true" /></div>
           <button
             className={`menu-toggle${menuOpen ? ' is-open' : ''}`}
             type="button"
@@ -1047,62 +1042,27 @@ function PortfolioApp() {
             <span /><span />
           </button>
           {menuOpen && <button className="nav-scrim" type="button" aria-label="Close navigation" onClick={closeMenu} />}
-          <nav id="primary-navigation" className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Portfolio navigation" onPointerMove={(event) => { const bounds = event.currentTarget.getBoundingClientRect(); event.currentTarget.style.setProperty('--nav-x', `${event.clientX - bounds.left}px`); event.currentTarget.style.setProperty('--nav-y', `${event.clientY - bounds.top}px`); }}>
+          <nav id="primary-navigation" className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Portfolio navigation">
             <div className="main-nav-links">
-            {primaryNavItems.map(([id, label]) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                className={id === 'contact' ? 'nav-contact' : ''}
-                aria-current={activeSection === id ? 'location' : undefined}
-                onClick={closeMenu}
-              >
-                {label}{id === 'contact' && <span aria-hidden="true">↗</span>}
-              </a>
-            ))}
-            <details className="nav-more">
-              <summary>More <span aria-hidden="true">⌄</span></summary>
-              <div className="nav-more-panel">
-                {moreNavItems.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={activeSection === id ? 'location' : undefined} onClick={(event) => { closeMenu(); event.currentTarget.closest('details').open = false; }}>{label}<span aria-hidden="true">↗</span></a>)}
-              </div>
-            </details>
+              {primaryNavItems.map(([path, label, navPage]) => (
+                <a key={path} href={path} className={navPage === 'contact' ? 'nav-contact' : ''} aria-current={page === navPage ? 'page' : undefined} onClick={closeMenu}>
+                  {label}{navPage === 'contact' && <span aria-hidden="true">↗</span>}
+                </a>
+              ))}
             </div>
-            <button
-              className="theme-toggle"
-              type="button"
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              aria-pressed={theme === 'light'}
-              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              onClick={switchTheme}
-            >
-              <span className={`theme-icon theme-icon-${theme}`} aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
-              <span className="theme-label">Switch to {theme === 'dark' ? 'light' : 'dark'} mode</span>
-            </button>
           </nav>
         </header>
 
-        <div className="reader-tools" aria-label="Reading tools">
-          <span className="reading-time"><i aria-hidden="true">◷</i> {estimatedMinutes} min read</span>
-          <label className="language-picker" data-translation-ignore><span>Read in</span><select aria-label="Select language to read this portfolio" value={language} disabled={!translationConfigured} onChange={(event) => { setTranslationStatus(''); setLanguage(event.target.value); }}><option value="en">English</option>{languages.filter((item) => item.code !== 'en').map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
-          {!translationConfigured && <span className="language-setup-note" title="Automatic translations are disabled until the server-side Google Cloud Translation key is configured.">Language service setup needed</span>}
-          {translationStatus && translationConfigured && <span className="language-setup-note" role="status">{translationStatus}</span>}
-          <label className="jump-control">Jump to <select aria-label="Jump to a section" defaultValue="top" onChange={(event) => document.getElementById(event.target.value)?.scrollIntoView({ behavior: 'smooth' })}>{portfolioSections.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></label>
-          <div className="text-size-controls" role="group" aria-label="Text size"><span>Text</span><button type="button" onClick={() => setFontScale((value) => Math.max(.9, +(value - .1).toFixed(1)))} aria-label="Decrease text size">A−</button><button type="button" onClick={() => setFontScale((value) => Math.min(1.2, +(value + .1).toFixed(1)))} aria-label="Increase text size">A+</button></div>
-          <button className="reader-tool-button" type="button" onClick={sharePage}>Share page ↗</button>
-          <button className={`reader-tool-button${showSavedOnly ? ' is-active' : ''}`} type="button" aria-pressed={showSavedOnly} onClick={() => { setShowSavedOnly((value) => !value); document.getElementById('work')?.scrollIntoView({ behavior: 'smooth' }); }}>Saved ({savedIds.length})</button>
-          <button className="reader-tool-button" type="button" onClick={() => setShowShortcuts(true)} aria-label="Show keyboard shortcuts">Shortcuts ?</button>
-        </div>
-        {recentSectionIds.length > 1 && <div className="recent-pages"><span>Recently visited</span>{recentSectionIds.filter((id) => id !== 'top').map((id) => <a href={`#${id}`} key={id}>{portfolioSections.find(([sectionId]) => sectionId === id)?.[1] || id} ↗</a>)}</div>}
-
-        <main id="top" inert={menuOpen ? true : undefined}>
+        <main id="top" data-page={page} className={pageReady ? 'is-ready' : 'is-loading'} aria-busy={!pageReady} inert={menuOpen ? true : undefined}>
+          {!pageReady && <PageSkeleton page={page} />}
           <section className="hero" aria-labelledby="hero-title" data-reveal>
             <div className="hero-copy">
               <div className="eyebrow"><span className="eyebrow-dot" />AI/ML Engineer · Web Developer · Product Designer</div>
               <h1 id="hero-title">Useful ideas, made <span>beautiful.</span></h1>
               <p className="hero-intro">I’m Adesina Oghenetega Emmanuel, an AI/ML engineer, web developer and product designer. I build thoughtful digital products and intelligent tools, and I’m open to roles, freelance work and collaborations.</p>
               <div className="hero-actions">
-                <a className="button button-primary" href="#work">Explore selected work <span aria-hidden="true">↘</span></a>
-                <a className="button button-quiet" href="#about">A little about me <span aria-hidden="true">→</span></a>
+                <a className="button button-primary" href="/work">Explore selected work <span aria-hidden="true">↘</span></a>
+                <a className="button button-quiet" href="/about">A little about me <span aria-hidden="true">→</span></a>
               </div>
               <div className="availability"><span />Open to roles, freelance work & collaborations</div>
             </div>
@@ -1117,18 +1077,18 @@ function PortfolioApp() {
           <section className="work section" id="work" aria-labelledby="work-title">
             <div className="section-heading">
               <div><span className="section-kicker">A few things I’ve made</span><h2 id="work-title">Selected work</h2></div>
-              <a className="text-link" href="#contact">Have a project in mind? <span aria-hidden="true">↗</span></a>
+              <a className="text-link" href="/contact">Have a project in mind? <span aria-hidden="true">↗</span></a>
             </div>
             <div className="project-discovery" role="search">
               <label className="smart-search"><span aria-hidden="true">⌕</span><input ref={searchRef} type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search projects, skills, or ideas…" aria-label="Search portfolio projects" /><kbd>/</kbd></label>
-              <label className="project-filter">Filter <select aria-label="Filter projects by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{Array.from(new Set(projects.map((project) => project.category))).filter(Boolean).map((category) => <option value={category} key={category}>{category}</option>)}</select></label>
-              <label className="project-filter">Sort <select aria-label="Sort projects" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="featured">Featured</option><option value="name">Name A–Z</option><option value="category">Category</option></select></label>
+              <div className="project-filter"><span>Filter</span><CustomDropdown label="Filter projects by category" value={categoryFilter} onChange={setCategoryFilter} options={[{ value: 'all', label: 'All categories' }, ...Array.from(new Set(projects.map((project) => project.category))).filter(Boolean).map((category) => ({ value: category, label: category }))]} /></div>
+              <div className="project-filter"><span>Sort</span><CustomDropdown label="Sort projects" value={sortBy} onChange={setSortBy} options={[{ value: 'featured', label: 'Featured' }, { value: 'name', label: 'Name A–Z' }, { value: 'category', label: 'Category' }]} /></div>
               <button className={`reader-tool-button compare-toggle${showCompare ? ' is-active' : ''}`} type="button" aria-pressed={showCompare} onClick={() => setShowCompare((value) => !value)}>Compare projects</button>
             </div>
             {searchQuery && <div className="smart-search-results"><span>Jump to</span>{portfolioSections.filter(([id, label]) => label.toLowerCase().includes(searchQuery.toLowerCase()) || (id === 'ai-lab' && 'artificial intelligence'.includes(searchQuery.toLowerCase()))).slice(0, 4).map(([id, label]) => <a href={`#${id}`} key={id}>{label} ↗</a>)}</div>}
             {recentProjects.length > 0 && <div className="recent-projects"><span>Recently explored</span>{recentProjects.map((project) => <a href={`#project-${project.id}`} key={project.id}>{project.name} ↗</a>)}</div>}
             {visibleProjects.length ? <div className="projects-list">{visibleProjects.map((project) => <ProjectCard key={project.id} project={project} isSaved={savedIds.includes(project.id)} onToggleSaved={toggleSaved} onViewed={markViewed} />)}</div> : <div className="empty-project-state"><strong>No projects match that view.</strong><button type="button" onClick={() => { setSearchQuery(''); setCategoryFilter('all'); setShowSavedOnly(false); }}>Clear search and filters</button></div>}
-            {showCompare && projects.length > 1 && <div className="project-comparison"><div className="comparison-heading"><div><span className="section-kicker">Side by side</span><h3>Compare selected work</h3></div><p>Choose two projects to compare their published details.</p></div><div className="comparison-selectors">{[0, 1].map((slot) => <label key={slot}>Project {slot + 1}<select value={compareIds[slot] || ''} onChange={(event) => setCompareIds((current) => current.map((id, index) => index === slot ? event.target.value : id))}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>)}</div>{comparedProjects.length === 2 && <div className="comparison-table-wrap"><table className="comparison-table"><caption>Project details comparison</caption><thead><tr><th scope="col">Detail</th>{comparedProjects.map((project) => <th scope="col" key={project.id}>{project.name}</th>)}</tr></thead><tbody><tr><th scope="row">Category</th>{comparedProjects.map((project) => <td key={project.id}>{project.category}</td>)}</tr><tr><th scope="row">Overview</th>{comparedProjects.map((project) => <td key={project.id}>{project.description}</td>)}</tr><tr><th scope="row">Focus areas</th>{comparedProjects.map((project) => <td key={project.id}>{(project.tags || []).join(' · ') || 'Details to come'}</td>)}</tr><tr><th scope="row">Availability</th>{comparedProjects.map((project) => <td key={project.id}>{project.liveUrl ? <a href={project.liveUrl} target="_blank" rel="noopener noreferrer">Open live project ↗</a> : 'Case study'}</td>)}</tr></tbody></table></div>}</div>}
+            {showCompare && projects.length > 1 && <div className="project-comparison"><div className="comparison-heading"><div><span className="section-kicker">Side by side</span><h3>Compare selected work</h3></div><p>Choose two projects to compare their published details.</p></div><div className="comparison-selectors">{[0, 1].map((slot) => <div className="comparison-project" key={slot}><span>Project {slot + 1}</span><CustomDropdown label={`Choose project ${slot + 1}`} value={compareIds[slot] || ''} onChange={(value) => setCompareIds((current) => current.map((id, index) => index === slot ? value : id))} options={projects.map((project) => ({ value: project.id, label: project.name }))} /></div>)}</div>{comparedProjects.length === 2 && <div className="comparison-table-wrap"><table className="comparison-table"><caption>Project details comparison</caption><thead><tr><th scope="col">Detail</th>{comparedProjects.map((project) => <th scope="col" key={project.id}>{project.name}</th>)}</tr></thead><tbody><tr><th scope="row">Category</th>{comparedProjects.map((project) => <td key={project.id}>{project.category}</td>)}</tr><tr><th scope="row">Overview</th>{comparedProjects.map((project) => <td key={project.id}>{project.description}</td>)}</tr><tr><th scope="row">Focus areas</th>{comparedProjects.map((project) => <td key={project.id}>{(project.tags || []).join(' · ') || 'Details to come'}</td>)}</tr><tr><th scope="row">Availability</th>{comparedProjects.map((project) => <td key={project.id}>{project.liveUrl ? <a href={project.liveUrl} target="_blank" rel="noopener noreferrer">Open live project ↗</a> : 'Case study'}</td>)}</tr></tbody></table></div>}</div>}
           </section>
 
           <section className="ai-lab section" id="ai-lab" aria-labelledby="ai-lab-title" data-reveal>
@@ -1157,7 +1117,7 @@ function PortfolioApp() {
           <section className="approach section" id="approach" aria-labelledby="approach-title" data-reveal>
             <div className="section-heading">
               <div><span className="section-kicker">A thoughtful way to make things</span><h2 id="approach-title">From first question to final detail.</h2></div>
-              <a className="text-link" href="#contact">Let’s work together <span aria-hidden="true">↗</span></a>
+              <a className="text-link" href="/contact">Let’s work together <span aria-hidden="true">↗</span></a>
             </div>
             <p className="approach-intro">The best work comes from a clear idea, shared early and improved with care. Each project moves at a steady pace, with room for exploration and a clear next step.</p>
             <div className="process-grid">
@@ -1201,6 +1161,7 @@ function PortfolioApp() {
           <section className="experience section" id="experience" aria-labelledby="experience-title" data-reveal>
             <span className="section-kicker">The path so far</span>
             <h2 id="experience-title">Current focus</h2>
+            <div className="resume-download"><a className="button button-primary" href="/Oyibocha_Emmanuel_Evaluation_Resume.pdf" target="_blank" rel="noopener noreferrer">View résumé PDF <span aria-hidden="true">↗</span></a><a className="text-link" href="/Oyibocha_Emmanuel_Evaluation_Resume.pdf" download>Download PDF</a></div>
             <div className="timeline-entry"><span>INDEPENDENT</span><div><strong>Freelance · AI/ML, web development & product design</strong><p>Open to freelance projects, full-time roles and collaborations. I bring engineering and design together to help turn ideas into useful digital products.</p></div></div>
             <div className="timeline-entry"><span>IN DEVELOPMENT</span><div><strong>Startup venture · Founder in progress</strong><p>Developing an idea of my own into a considered product, from early problem framing through design and technical exploration.</p></div></div>
           </section>
@@ -1219,7 +1180,7 @@ function PortfolioApp() {
                     {certificate.url || certificate.file ? (
                       <a href={certificate.url || `/certifications/${certificate.file}`} target="_blank" rel="noopener noreferrer">View certificate <span aria-hidden="true">↗</span></a>
                     ) : (
-                      <span className="certificate-pending">Add document in <code>/public/certifications</code></span>
+                      <a className="certificate-pending" href="/404">Certificate details unavailable <span aria-hidden="true">↗</span></a>
                     )}
                   </article>
                 ))}
@@ -1239,7 +1200,7 @@ function PortfolioApp() {
             </div>
             <div className="social-grid">
               {socialLinks.map((social) => (
-                <a className={`social-card social-${social.icon}`} href={social.href} key={social.name} target="_blank" rel="noopener noreferrer" aria-label={`${social.name}: ${social.detail}`}>
+                <a className={`social-card social-${social.icon}`} href={social.href} key={social.name} target={social.external ? '_blank' : undefined} rel={social.external ? 'noopener noreferrer' : undefined} aria-label={`${social.name}: ${social.detail}`}>
                   <span className="social-icon"><SocialGlyph type={social.icon} /></span>
                   <span className="social-copy"><strong>{social.name}</strong><small>{social.detail}</small></span>
                   <span className="social-arrow" aria-hidden="true">↗</span>
@@ -1611,7 +1572,7 @@ function AdminDashboard() {
               {field('name', 'Project title', { required: true, placeholder: 'e.g. Recipe Central' })}
               {field('category', 'Category / label', { required: true, placeholder: 'e.g. Food & lifestyle' })}
               {field('id', 'Project slug', { help: 'Used for stable project identity and uploaded image paths.' })}
-              <label className="cms-field" htmlFor="project-theme"><span>Card visual theme</span><select id="project-theme" value={form.theme || 'field'} onChange={(event) => updateField('theme', event.target.value)}><option value="recipe-central">Recipe Central</option><option value="assurrex">AssureX</option><option value="field">Editorial</option></select></label>
+              <div className="cms-field"><span>Card visual theme</span><CustomDropdown id="project-theme" label="Card visual theme" value={form.theme || 'field'} onChange={(value) => updateField('theme', value)} options={[{ value: 'recipe-central', label: 'Recipe Central' }, { value: 'assurrex', label: 'AssureX' }, { value: 'field', label: 'Editorial' }]} /></div>
               {field('description', 'Card description', { required: true, multiline: true, rows: 4, wide: true, help: 'A concise description shown on the selected-work card.' })}
               {field('tagsText', 'Tags', { placeholder: 'Brand design, React, AI/ML', help: 'Separate tags with commas.' })}
             </div></fieldset>
@@ -1647,7 +1608,8 @@ function AdminDashboard() {
 function App() {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
   if (path === '/admin') return <AdminDashboard />;
-  if (path === '/' || path === '/index.html') return <PortfolioApp />;
+  const pages = { '/': 'home', '/index.html': 'home', '/work': 'work', '/lab': 'lab', '/about': 'about', '/experience': 'experience', '/contact': 'contact' };
+  if (Object.prototype.hasOwnProperty.call(pages, path)) return <PortfolioApp page={pages[path]} />;
   return <NotFoundPage />;
 }
 

@@ -64,32 +64,32 @@
   {
     "id": "editorial-brand-study",
     "number": "03",
-    "name": "Editorial Brand Study",
-    "category": "Self-initiated concept · not client work",
-    "address": "Portfolio concept · not commissioned",
+    "name": "FeedbackLens",
+    "category": "Feedback analysis",
+    "address": "feedback-len.vercel.app",
     "theme": "field",
-    "brand": "FIELD / FORM",
+    "brand": "FeedbackLens",
     "nav": [
       "Studio",
       "Projects",
       "Notes"
     ],
     "action": "Let’s talk",
-    "eyebrow": "Independent by nature",
-    "headline": "Made for the curious.",
-    "previewCopy": "Thoughtful identities for places with a point of view.",
-    "previewLink": "Meet the studio",
-    "liveUrl": "",
+    "eyebrow": "CUSTOMER VOICE, MADE CLEAR",
+    "headline": "Feedback overview",
+    "previewCopy": "Explore customer sentiment, recurring themes, and the reviews that need attention.",
+    "previewLink": "Explore FeedbackLens",
+    "liveUrl": "https://feedback-len.vercel.app",
     "image": "",
     "imageAlt": "",
-    "description": "A self-directed visual concept for an imaginary independent studio, exploring a grounded identity, confident typography and generous editorial space. This is not commissioned client work.",
+    "description": "FeedbackLens is a customer-feedback analysis workspace. Train models from labelled reviews, analyze new feedback, and explore sentiment and topic insights in one dashboard.",
     "tags": [
-      "Brand identity",
-      "Web design",
-      "Creative direction"
+      "Sentiment analysis",
+      "Topic discovery",
+      "Customer feedback"
     ],
-    "challenge": "Explore a distinctive studio identity without implying a real client or business relationship.",
-    "response": "Pair a confident wordmark with natural colors, spacious layouts and editorial project stories.",
-    "caseStudyContent": "## Concept brief\nA self-initiated brand and web direction for an imaginary independent studio.\n\n## Visual direction\nExplore a confident wordmark, natural colors, and generous editorial layouts.\n\n> Speculative exercise — not commissioned client work."
+    "challenge": "Help teams turn a collection of customer reviews into clear signals about sentiment, recurring topics, and feedback that needs attention.",
+    "response": "Provide a dashboard for training from labelled review data, analyzing individual reviews or CSV batches, and exploring sentiment, topics, keywords, and recent results.",
+    "caseStudyContent": "## Overview\nFeedbackLens is a customer-feedback analysis workspace for exploring sentiment and themes in customer reviews.\n\n## How it works\n- Train models with a labelled CSV containing review, sentiment, and topic columns.\n- Analyze an individual review or upload a CSV of reviews.\n- Review sentiment distribution, topic counts, topic keywords, a word cloud, negative feedback that may need attention, and recent analysis.\n- Export analysis results as CSV.\n\n## Modeling options\nThe workspace offers English or Nigerian English & Pidgin text styles, TF-IDF or optional Word2Vec features, and Logistic Regression, Naive Bayes, or Linear SVM sentiment models.\n\n## Project note\nThe dashboard starts empty until a dataset is uploaded and models are trained. Predictions depend on the quality of the supplied training data."
   }
 ]
