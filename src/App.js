@@ -172,7 +172,7 @@ function CustomDropdown({ label, value, options, onChange, className = '', id })
 }
 
 function ProjectArtwork({ project }) {
-  const [previewLoaded, setPreviewLoaded] = useState(() => project.id === 'editorial-brand-study');
+  const [previewLoaded, setPreviewLoaded] = useState(() => Boolean(project.liveUrl) || project.id === 'editorial-brand-study');
   if (project.liveUrl) {
     return (
       <div className="project-artwork live-project-artwork">
@@ -186,7 +186,7 @@ function ProjectArtwork({ project }) {
               <iframe
                 title={`${project.name} website preview. Content is provided by ${project.address}.`}
                 src={project.liveUrl}
-                loading="lazy"
+                loading="eager"
                 referrerPolicy="no-referrer"
                 sandbox="allow-scripts"
               />
